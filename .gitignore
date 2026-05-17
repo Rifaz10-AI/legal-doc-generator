@@ -1,0 +1,15 @@
+# Environments
+.env
+__pycache__/
+*.pyc
+
+# Database
+chroma_db/
+test_chroma/
+
+# Outputs
+outputs/
+*.pdf
+
+# Python
+.pytest_cache/

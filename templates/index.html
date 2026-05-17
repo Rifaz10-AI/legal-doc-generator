@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Legal Document Generator</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+    <header>
+        <div class="header-container">
+            <h1>⚖️ AI-Powered Legal Document Generator</h1>
+            <p>Generate formal Indian court complaints instantly</p>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="form-section">
+            <form id="complaint-form">
+                
+                <div class="form-group-section">
+                    <h3>Complainant Details</h3>
+                    <div class="form-grid">
+                        <div class="input-group">
+                            <label>Full Name</label>
+                            <input type="text" id="complainant_name" required>
+                        </div>
+                        <div class="input-group">
+                            <label>Age</label>
+                            <input type="number" id="age" required>
+                        </div>
+                        <div class="input-group">
+                            <label>Phone Number</label>
+                            <input type="text" id="phone" required>
+                        </div>
+                        <div class="input-group">
+                            <label>Email Address</label>
+                            <input type="email" id="email" required>
+                        </div>
+                        <div class="input-group full-width">
+                            <label>Full Address</label>
+                            <input type="text" id="complainant_address" required>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group-section">
+                    <h3>Accused Details</h3>
+                    <div class="form-grid">
+                        <div class="input-group">
+                            <label>Full Name</label>
+                            <input type="text" id="accused_name" required>
+                        </div>
+                        <div class="input-group">
+                            <label>Relationship to Complainant</label>
+                            <input type="text" id="relationship">
+                        </div>
+                        <div class="input-group full-width">
+                            <label>Full Address</label>
+                            <input type="text" id="accused_address" required>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group-section">
+                    <h3>Incident Details</h3>
+                    <div class="form-grid">
+                        <div class="input-group">
+                            <label>Court Name</label>
+                            <select id="court_name" required>
+                                <option value="Magistrate Court">Magistrate Court</option>
+                                <option value="Sessions Court">Sessions Court</option>
+                                <option value="High Court">High Court</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label>City/District</label>
+                            <input type="text" id="city" required>
+                        </div>
+                        <div class="input-group full-width">
+                            <label>Date of Incident</label>
+                            <input type="date" id="incident_date" required>
+                        </div>
+                        <div class="input-group full-width">
+                            <label>Incident Description (Be detailed)</label>
+                            <textarea id="description" rows="6" required placeholder="Describe the facts of the case clearly..."></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" id="generate-btn" class="primary-btn">
+                    Generate Complaint <span class="spinner" id="btn-spinner" style="display:none;"></span>
+                </button>
+            </form>
+        </section>
+
+        <section class="results-section" id="results-section" style="display:none;">
+            <h3>Relevant IPC Sections Identified</h3>
+            <div id="ipc-badges" class="ipc-container"></div>
+            
+            <h3>Generated Complaint</h3>
+            <div id="complaint-output" class="document-preview"></div>
+            
+            <button id="download-btn" class="secondary-btn">Download PDF</button>
+        </section>
+    </main>
+
+    <script>
+        document.getElementById('complaint-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const btn = document.getElementById('generate-btn');
+            const spinner = document.getElementById('btn-spinner');
+            const resultsSection = document.getElementById('results-section');
+            const ipcContainer = document.getElementById('ipc-badges');
+            const outputContainer = document.getElementById('complaint-output');
+            
+            btn.disabled = true;
+            spinner.style.display = 'inline-block';
+            resultsSection.style.display = 'none';
+            ipcContainer.innerHTML = '';
+            outputContainer.innerHTML = 'Generating...';
+            
+            const data = {
+                complainant_name: document.getElementById('complainant_name').value,
+                age: document.getElementById('age').value,
+                phone: document.getElementById('phone').value,
+                email: document.getElementById('email').value,
+                complainant_address: document.getElementById('complainant_address').value,
+                accused_name: document.getElementById('accused_name').value,
+                relationship: document.getElementById('relationship').value,
+                accused_address: document.getElementById('accused_address').value,
+                court_name: document.getElementById('court_name').value,
+                city: document.getElementById('city').value,
+                incident_date: document.getElementById('incident_date').value,
+                description: document.getElementById('description').value
+            };
+
+            try {
+                const res = await fetch('/generate', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(data)
+                });
+                
+                const result = await res.json();
+                
+                if (res.ok) {
+                    if (result.matched_ipc && result.matched_ipc.length > 0) {
+                        result.matched_ipc.forEach(ipc => {
+                            const badge = document.createElement('div');
+                            badge.className = 'ipc-badge';
+                            badge.innerHTML = `<strong>${ipc.section || ''}</strong>: ${ipc.title || ''}`;
+                            badge.title = ipc.description || '';
+                            ipcContainer.appendChild(badge);
+                        });
+                    } else {
+                        ipcContainer.innerHTML = '<p>No specific sections identified.</p>';
+                    }
+                    
+                    let textHtml = result.complaint_text
+                        .replace(/\n/g, '<br>')
+                        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+                    outputContainer.innerHTML = textHtml;
+                    
+                    window.generatedComplaintText = result.complaint_text;
+                    
+                    resultsSection.style.display = 'block';
+                    
+                    resultsSection.scrollIntoView({ behavior: 'smooth' });
+                } else {
+                    alert('Error: ' + (result.error || 'Failed to generate document'));
+                }
+            } catch (err) {
+                alert('Connection error. Is the server running?');
+                console.error(err);
+            } finally {
+                btn.disabled = false;
+                spinner.style.display = 'none';
+            }
+        });
+
+        document.getElementById('download-btn').addEventListener('click', async () => {
+            if (!window.generatedComplaintText) return;
+            
+            const btn = document.getElementById('download-btn');
+            btn.textContent = 'Generating PDF...';
+            btn.disabled = true;
+            
+            try {
+                const res = await fetch('/export-pdf', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ complaint_text: window.generatedComplaintText })
+                });
+                
+                if (res.ok) {
+                    const blob = await res.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'Legal_Complaint.pdf';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    window.URL.revokeObjectURL(url);
+                } else {
+                    const data = await res.json();
+                    alert('Error generating PDF: ' + (data.error || 'Unknown error'));
+                }
+            } catch (err) {
+                alert('Connection error. Is the server running?');
+                console.error(err);
+            } finally {
+                btn.textContent = 'Download PDF';
+                btn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
