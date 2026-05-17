@@ -1,15 +1,16 @@
 import os
-import google.generativeai as genai
+from google import genai
 from dotenv import load_dotenv
 
 load_dotenv()
 
 gemini_api_key = os.getenv("GEMINI_API_KEY")
+client = None
 if gemini_api_key and gemini_api_key != "your_gemini_api_key_here":
-    genai.configure(api_key=gemini_api_key)
+    client = genai.Client(api_key=gemini_api_key)
 
 def generate_complaint(data, matched_ipc):
-    if not gemini_api_key or gemini_api_key == "your_gemini_api_key_here":
+    if not client:
         return "Error: Gemini API key is missing or not configured correctly in .env file."
         
     ipc_str = ""
@@ -45,8 +46,10 @@ Use formal legal language. Be precise and thorough.
 """
 
     try:
-        model = genai.GenerativeModel('models/gemini-flash-latest')
-        response = model.generate_content(prompt)
+        response = client.models.generate_content(
+            model='gemini-2.5-flash',
+            contents=prompt
+        )
         return response.text
     except Exception as e:
         return f"Error generating document: {str(e)}"

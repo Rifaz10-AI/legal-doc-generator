@@ -1,14 +1,15 @@
 import os
 import chromadb
-import google.generativeai as genai
+from google import genai
 from ipc_data import IPC_SECTIONS
 from dotenv import load_dotenv
 
 load_dotenv()
 
 gemini_api_key = os.getenv("GEMINI_API_KEY")
+client = None
 if gemini_api_key and gemini_api_key != "your_gemini_api_key_here":
-    genai.configure(api_key=gemini_api_key)
+    client = genai.Client(api_key=gemini_api_key)
 
 
 class GeminiEmbeddingFunction:
@@ -24,11 +25,13 @@ class GeminiEmbeddingFunction:
         """Embed a list of texts."""
         embeddings = []
         for text in texts:
-            result = genai.embed_content(
+            if client is None:
+                raise ValueError("Gemini API key is missing or invalid.")
+            result = client.models.embed_content(
                 model="models/gemini-embedding-001",
-                content=text
+                contents=text
             )
-            embeddings.append(result["embedding"])
+            embeddings.append(result.embeddings[0].values)
         return embeddings
 
     def __call__(self, input):
